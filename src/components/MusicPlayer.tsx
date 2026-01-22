@@ -155,7 +155,7 @@ export const MusicPlayer = ({
 
   return (
     <div className="h-24 gradient-player border-t border-border px-4 flex items-center justify-between">
-      {/* Hidden audio element */}
+      {/* Hidden audio element - Note: In production, add src attribute with actual audio file URL */}
       <audio ref={audioRef} />
       
       {/* Track Info */}
