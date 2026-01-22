@@ -4,6 +4,7 @@ import { cn } from "@/lib/utils";
 interface SidebarProps {
   activeTab: string;
   setActiveTab: (tab: string) => void;
+  onSearchClick?: () => void;
 }
 
 const navItems = [
@@ -20,7 +21,15 @@ const playlists = [
   "Evening Jazz",
 ];
 
-export const Sidebar = ({ activeTab, setActiveTab }: SidebarProps) => {
+export const Sidebar = ({ activeTab, setActiveTab, onSearchClick }: SidebarProps) => {
+  const handleNavClick = (id: string) => {
+    if (id === "search" && onSearchClick) {
+      onSearchClick();
+    } else {
+      setActiveTab(id);
+    }
+  };
+
   return (
     <aside className="w-64 bg-sidebar flex flex-col h-full">
       {/* Logo */}
@@ -38,7 +47,7 @@ export const Sidebar = ({ activeTab, setActiveTab }: SidebarProps) => {
         {navItems.map((item) => (
           <button
             key={item.id}
-            onClick={() => setActiveTab(item.id)}
+            onClick={() => handleNavClick(item.id)}
             className={cn(
               "w-full flex items-center gap-4 px-4 py-3 rounded-lg transition-all duration-200",
               activeTab === item.id
