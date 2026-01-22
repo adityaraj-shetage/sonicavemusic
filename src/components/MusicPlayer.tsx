@@ -45,19 +45,75 @@ export const MusicPlayer = ({
   const [isLiked, setIsLiked] = useState(false);
   const [shuffle, setShuffle] = useState(false);
   const [repeat, setRepeat] = useState(false);
+  const audioRef = useRef<HTMLAudioElement>(null);
+
+  // Load saved volume from localStorage
+  useEffect(() => {
+    const savedVolume = localStorage.getItem("musicVolume");
+    if (savedVolume) {
+      const vol = parseInt(savedVolume, 10);
+      setVolume(vol);
+      if (audioRef.current) {
+        audioRef.current.volume = vol / 100;
+      }
+    }
+  }, []);
+
+  // Update audio element volume when volume state changes
+  useEffect(() => {
+    if (audioRef.current) {
+      audioRef.current.volume = isMuted ? 0 : volume / 100;
+      localStorage.setItem("musicVolume", volume.toString());
+    }
+  }, [volume, isMuted]);
+
+  // Handle play/pause
+  useEffect(() => {
+    if (audioRef.current) {
+      if (isPlaying) {
+        audioRef.current.play().catch(error => {
+          console.error("Error playing audio:", error);
+        });
+      } else {
+        audioRef.current.pause();
+      }
+    }
+  }, [isPlaying]);
+
+  // Handle track changes
+  useEffect(() => {
+    if (audioRef.current && currentTrack) {
+      // Reset progress when track changes
+      setProgress(0);
+      audioRef.current.currentTime = 0;
+      
+      if (isPlaying) {
+        audioRef.current.play().catch(error => {
+          console.error("Error playing audio:", error);
+        });
+      }
+    }
+  }, [currentTrack, isPlaying]);
 
   useEffect(() => {
     let interval: NodeJS.Timeout;
-    if (isPlaying && currentTrack) {
+    if (isPlaying && currentTrack && audioRef.current) {
       interval = setInterval(() => {
-        setProgress((prev) => {
-          if (prev >= 100) {
-            onNext();
-            return 0;
+        if (audioRef.current) {
+          const currentTime = audioRef.current.currentTime;
+          const duration = audioRef.current.duration;
+          
+          if (duration > 0) {
+            const progressPercent = (currentTime / duration) * 100;
+            setProgress(progressPercent);
+            
+            // Auto-play next track when current track ends
+            if (currentTime >= duration - 0.1) {
+              onNext();
+            }
           }
-          return prev + 0.5;
-        });
-      }, currentTrack.duration * 5);
+        }
+      }, 100);
     }
     return () => clearInterval(interval);
   }, [isPlaying, currentTrack, onNext]);
@@ -67,6 +123,26 @@ export const MusicPlayer = ({
     const mins = Math.floor(seconds / 60);
     const secs = seconds % 60;
     return `${mins}:${secs.toString().padStart(2, "0")}`;
+  };
+
+  const handleProgressChange = (value: number[]) => {
+    const newProgress = value[0];
+    setProgress(newProgress);
+    
+    if (audioRef.current && currentTrack) {
+      const newTime = (newProgress / 100) * audioRef.current.duration;
+      audioRef.current.currentTime = newTime;
+    }
+  };
+
+  const handleVolumeChange = (value: number[]) => {
+    const newVolume = value[0];
+    setVolume(newVolume);
+    setIsMuted(false);
+  };
+
+  const toggleMute = () => {
+    setIsMuted(!isMuted);
   };
 
   if (!currentTrack) {
@@ -79,6 +155,9 @@ export const MusicPlayer = ({
 
   return (
     <div className="h-24 gradient-player border-t border-border px-4 flex items-center justify-between">
+      {/* Hidden audio element */}
+      <audio ref={audioRef} />
+      
       {/* Track Info */}
       <div className="flex items-center gap-4 w-1/4 min-w-0">
         <img
@@ -141,7 +220,7 @@ export const MusicPlayer = ({
           </span>
           <Slider
             value={[progress]}
-            onValueChange={([value]) => setProgress(value)}
+            onValueChange={handleProgressChange}
             max={100}
             step={0.1}
             className="flex-1"
@@ -157,7 +236,7 @@ export const MusicPlayer = ({
         <Button
           variant="icon"
           size="icon-sm"
-          onClick={() => setIsMuted(!isMuted)}
+          onClick={toggleMute}
         >
           {isMuted || volume === 0 ? (
             <VolumeX className="w-5 h-5" />
@@ -167,10 +246,7 @@ export const MusicPlayer = ({
         </Button>
         <Slider
           value={[isMuted ? 0 : volume]}
-          onValueChange={([value]) => {
-            setVolume(value);
-            setIsMuted(false);
-          }}
+          onValueChange={handleVolumeChange}
           max={100}
           step={1}
           className="w-24"

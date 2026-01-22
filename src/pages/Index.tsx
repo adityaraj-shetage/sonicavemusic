@@ -1,10 +1,13 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Sidebar } from "@/components/Sidebar";
 import { MusicPlayer } from "@/components/MusicPlayer";
 import { AlbumCard, TrackRow } from "@/components/AlbumCard";
 import { AiAssistant } from "@/components/AiAssistant";
-import { Bell, ChevronLeft, ChevronRight, User } from "lucide-react";
+import { AuthDialog } from "@/components/AuthDialog";
+import { SearchDialog } from "@/components/SearchDialog";
+import { Bell, ChevronLeft, ChevronRight, User, LogOut } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useToast } from "@/hooks/use-toast";
 
 import album1 from "@/assets/album-1.jpg";
 import album2 from "@/assets/album-2.jpg";
@@ -38,6 +41,18 @@ const Index = () => {
   const [currentTrack, setCurrentTrack] = useState(tracks[0]);
   const [isPlaying, setIsPlaying] = useState(false);
   const [showAi, setShowAi] = useState(true);
+  const [showAuthDialog, setShowAuthDialog] = useState(false);
+  const [showSearchDialog, setShowSearchDialog] = useState(false);
+  const [user, setUser] = useState<{ email: string; name: string } | null>(null);
+  const { toast } = useToast();
+
+  useEffect(() => {
+    // Check for stored user on mount
+    const storedUser = localStorage.getItem("user");
+    if (storedUser) {
+      setUser(JSON.parse(storedUser));
+    }
+  }, []);
 
   const handlePlayTrack = (track: typeof tracks[0]) => {
     setCurrentTrack(track);
@@ -63,11 +78,28 @@ const Index = () => {
     setCurrentTrack(prevTrack);
   };
 
+  const handleLogout = () => {
+    localStorage.removeItem("user");
+    setUser(null);
+    toast({
+      title: "Logged out",
+      description: "You have been logged out successfully",
+    });
+  };
+
+  const handleSearchOpen = () => {
+    setShowSearchDialog(true);
+  };
+
   return (
     <div className="h-screen flex flex-col bg-background overflow-hidden">
       <div className="flex-1 flex overflow-hidden">
         {/* Sidebar */}
-        <Sidebar activeTab={activeTab} setActiveTab={setActiveTab} />
+        <Sidebar 
+          activeTab={activeTab} 
+          setActiveTab={setActiveTab}
+          onSearchClick={handleSearchOpen}
+        />
 
         {/* Main Content */}
         <main className="flex-1 overflow-y-auto">
@@ -86,10 +118,33 @@ const Index = () => {
               <Button variant="icon" size="icon">
                 <Bell className="w-5 h-5" />
               </Button>
-              <Button variant="secondary" size="sm" className="gap-2">
-                <User className="w-4 h-4" />
-                Profile
-              </Button>
+              {user ? (
+                <>
+                  <Button variant="secondary" size="sm" className="gap-2">
+                    <User className="w-4 h-4" />
+                    {user.name}
+                  </Button>
+                  <Button 
+                    variant="ghost" 
+                    size="sm" 
+                    className="gap-2"
+                    onClick={handleLogout}
+                  >
+                    <LogOut className="w-4 h-4" />
+                    Logout
+                  </Button>
+                </>
+              ) : (
+                <Button 
+                  variant="secondary" 
+                  size="sm" 
+                  className="gap-2"
+                  onClick={() => setShowAuthDialog(true)}
+                >
+                  <User className="w-4 h-4" />
+                  Login
+                </Button>
+              )}
             </div>
           </header>
 
@@ -158,6 +213,23 @@ const Index = () => {
         onPlayPause={() => setIsPlaying(!isPlaying)}
         onNext={handleNext}
         onPrevious={handlePrevious}
+      />
+
+      {/* Auth Dialog */}
+      <AuthDialog
+        open={showAuthDialog}
+        onOpenChange={setShowAuthDialog}
+        onAuthSuccess={setUser}
+      />
+
+      {/* Search Dialog */}
+      <SearchDialog
+        open={showSearchDialog}
+        onOpenChange={setShowSearchDialog}
+        tracks={tracks}
+        albums={albums}
+        onPlayTrack={handlePlayTrack}
+        onPlayAlbum={handlePlayAlbum}
       />
     </div>
   );
